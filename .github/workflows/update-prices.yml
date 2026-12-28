@@ -1,0 +1,21 @@
+name: Nova Helper API
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-discord:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Discord connection
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+        run: |
+          curl --fail --silent --show-error \
+            --output /dev/null \
+            --header "Authorization: Bot $DISCORD_BOT_TOKEN" \
+            https://discord.com/api/v10/users/@me
+          echo "Discord connection OK"
