@@ -1,30 +1,74 @@
 name: Nova Helper API
-
 on:
+  schedule:
+    - cron: '9,24,49 * * * *'
   workflow_dispatch:
+    inputs:
+      bootstrap:
+        description: 'First deployment only, allow a missing prices.json (404)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: nova-buyer-pages
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  test-discord:
+  collect:
+    if: github.ref == 'refs/heads/main' && vars.PRICES_PUBLICATION_ALLOWED == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 8
+    outputs:
+      publish: ${{ steps.result.outputs.publish }}
     steps:
-      - name: Check Discord connection
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build collector and check offline
+        run: |
+          dotnet build collector -c Release
+          dotnet collector/bin/Release/net10.0/Collector.dll --self-test
+      - name: Read verified Discord prices
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_GUILD_ID: ${{ vars.DISCORD_GUILD_ID }}
+          DISCORD_CHANNEL_ID: ${{ vars.DISCORD_CHANNEL_ID }}
+          NOVA_SOURCE_GUILD_ID: ${{ vars.NOVA_SOURCE_GUILD_ID }}
+          NOVA_SOURCE_CHANNEL_ID: ${{ vars.NOVA_SOURCE_CHANNEL_ID }}
+          NOVA_WEBHOOK_ID: ${{ vars.NOVA_WEBHOOK_ID }}
+          PRICES_PUBLICATION_ALLOWED: ${{ vars.PRICES_PUBLICATION_ALLOWED }}
+          BOOTSTRAP: ${{ github.event_name == 'workflow_dispatch' && inputs.bootstrap }}
         run: |
-          curl --fail --silent --show-error \
-            --output /dev/null \
-            --header "Authorization: Bot $DISCORD_BOT_TOKEN" \
-            https://discord.com/api/v10/users/@me
-          echo "Discord connection OK"
-      - name: Check buyer channel access
-        env:
-          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          test ! -e dist
+          dotnet collector/bin/Release/net10.0/Collector.dll
+      - id: result
         run: |
-          curl --fail --silent --show-error --max-time 30 \
-            --output /dev/null \
-            --header "Authorization: Bot $DISCORD_BOT_TOKEN" \
-            "https://discord.com/api/v10/channels/1584820115340394607/messages?limit=1"
-          echo "Buyer channel access OK"
+          if test -s dist/prices.json; then
+            mkdir "$RUNNER_TEMP/public"
+            cp dist/prices.json "$RUNNER_TEMP/public/prices.json"
+            echo 'publish=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.result.outputs.publish == 'true'
+        with:
+          path: ${{ runner.temp }}/public
+  deploy:
+    needs: collect
+    if: needs.collect.outputs.publish == 'true'
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
