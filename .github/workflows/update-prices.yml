@@ -4,6 +4,10 @@ on:
     - cron: '9,24,49 * * * *'
   workflow_dispatch:
     inputs:
+      first_news:
+        description: 'Allow initial news.json deployment on 404 only'
+        type: boolean
+        default: false
       bootstrap:
         description: 'First deployment only, allow a missing prices.json (404)'
         type: boolean
@@ -32,6 +36,7 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Build collector and check offline
         run: |
+          dotnet build news -c Release
           dotnet build collector -c Release
           dotnet collector/bin/Release/net10.0/Collector.dll --self-test
       - name: Read verified Discord prices
@@ -47,11 +52,30 @@ jobs:
         run: |
           test ! -e dist
           dotnet collector/bin/Release/net10.0/Collector.dll
+      - name: Merge verified news and preserve the price feed
+        env:
+          NEWS_FIRST_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.first_news }}
+          NEWS_PUBLICATION_ALLOWED: ${{ vars.NEWS_PUBLICATION_ALLOWED || 'true' }}
+          DIRECT_NEWS_APPROVED: ${{ vars.DIRECT_NEWS_APPROVED }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_GUILD_ID: ${{ secrets.DISCORD_GUILD_ID || vars.DISCORD_GUILD_ID }}
+          NOVA_SOURCE_GUILD_ID: ${{ secrets.NOVA_SOURCE_GUILD_ID || vars.NOVA_SOURCE_GUILD_ID }}
+          DISCORD_CHANGELOG_CHANNEL_ID: ${{ secrets.DISCORD_CHANGELOG_CHANNEL_ID || vars.DISCORD_CHANGELOG_CHANNEL_ID }}
+          NOVA_CHANGELOG_SOURCE_CHANNEL_ID: ${{ secrets.NOVA_CHANGELOG_SOURCE_CHANNEL_ID || vars.NOVA_CHANGELOG_SOURCE_CHANNEL_ID }}
+          DIRECT_CHANGELOG_AUTHORS: ${{ secrets.DIRECT_CHANGELOG_AUTHORS }}
+          DISCORD_RULES_NEWS_CHANNEL_ID: ${{ secrets.DISCORD_RULES_NEWS_CHANNEL_ID || vars.DISCORD_RULES_NEWS_CHANNEL_ID }}
+          NOVA_RULES_NEWS_SOURCE_CHANNEL_ID: ${{ secrets.NOVA_RULES_NEWS_SOURCE_CHANNEL_ID || vars.NOVA_RULES_NEWS_SOURCE_CHANNEL_ID }}
+          DIRECT_RULES_NEWS_AUTHORS: ${{ secrets.DIRECT_RULES_NEWS_AUTHORS }}
+          DISCORD_HORIZON_NEWS_CHANNEL_ID: ${{ secrets.DISCORD_HORIZON_NEWS_CHANNEL_ID || vars.DISCORD_HORIZON_NEWS_CHANNEL_ID }}
+          NOVA_HORIZON_NEWS_SOURCE_CHANNEL_ID: ${{ secrets.NOVA_HORIZON_NEWS_SOURCE_CHANNEL_ID || vars.NOVA_HORIZON_NEWS_SOURCE_CHANNEL_ID }}
+          DIRECT_HORIZON_NEWS_AUTHORS: ${{ secrets.DIRECT_HORIZON_NEWS_AUTHORS }}
+        run: dotnet news/bin/Release/net10.0/News.dll
       - id: result
         run: |
           if test -s dist/prices.json; then
             mkdir "$RUNNER_TEMP/public"
-            cp dist/prices.json "$RUNNER_TEMP/public/prices.json"
+            test -s dist/news.json
+            cp dist/prices.json dist/news.json "$RUNNER_TEMP/public/"
             echo 'publish=true' >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-pages-artifact@v3
