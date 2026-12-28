@@ -39,7 +39,7 @@ try
     foreach(var (name,tag,channelId) in new[]{("CHANGELOG","changes","1210533960371929098"),("RULES_NEWS","rules","1046521353475457044"),("HORIZON_NEWS","horizon","1562154626826895460")})
     {
         var dest=Env("DISCORD_"+name+"_CHANNEL_ID");
-        var src=Env("NOVA_"+name+"_SOURCE_CHANNEL_ID");
+        var src=Env("NOVA_"+name.Replace("_NEWS","")+"_SOURCE_CHANNEL_ID");
         if(guild!="677478340164059137"||src!=channelId||!DiscordRoute.Snowflake(dest))
         {Console.WriteLine(tag+" invalid mapping");continue;}
         try
