@@ -15,6 +15,9 @@ try
     using var discord=DiscordClient.Transport();
     var batch=await new DiscordClient(discord).Read("central",route,Required("DISCORD_BOT_TOKEN"),false,timeout.Token);
     var next=Snapshot.Latest(batch.Posts);
+    var selected=batch.Posts.First(p=>p.Time==next.PublishedAt && p.Edited==next.EditedAt &&
+        batch.AuditReports.ContainsKey(p.Id));
+    Console.WriteLine(batch.AuditReports[selected.Id]);
     using var pages=CentralPrices.Transport();
     var old=await CentralPrices.Fetch(pages,timeout.Token);
     if(old==null && Environment.GetEnvironmentVariable("BOOTSTRAP")!="true")
@@ -24,6 +27,7 @@ try
     }
     if(old!=null && !next.NewerThan(old.PublishedAt,old.EditedAt))
     {
+        if(old.Encode().SequenceEqual(next.Encode()))Console.WriteLine("Pages matches the selected Discord snapshot.");
         Console.WriteLine("No newer complete publication.");
         return 0;
     }

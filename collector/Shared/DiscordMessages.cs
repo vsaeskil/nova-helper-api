@@ -11,6 +11,7 @@ public record FollowCandidate(Follow Source, string Message)
 internal record HookLookup(Follow? Source, string Reason);
 public sealed class SyncBatch
 {
+    internal Dictionary<string, string> AuditReports { get; } = [];
     public List<Publication> Posts { get; } = [];
     public List<FollowCandidate> Candidates { get; } = [];
     public Dictionary<string, int> Reasons { get; } = new();
@@ -219,6 +220,15 @@ internal static class DiscordMessages
             }
             foreach(var (buyer,quotes) in groups.Items)
                 batch.Posts.Add(new(server,Feed.Discord,buyer,channel+"/"+id,at.ToOffset(TimeSpan.FromHours(3)),quotes,edited,original));
+            if(groups.Items.Count==4 && rows==52)
+            {
+                try
+                {
+                    var snapshot=Snapshot.Latest(batch.Posts.TakeLast(4));
+                    batch.AuditReports[channel+"/"+id]=Audit.Compare(snapshot,body,original!=null);
+                }
+                catch(InvalidDataException) { /* incomplete quotes are ineligible */ }
+            }
             batch.Recognized++;
             if(follow)batch.ViaFollow++;
             batch.Diagnostics.Add(info+"\nПринято • "+(follow?"подписка":"Nova Bot")+

@@ -37,11 +37,11 @@ jobs:
       - name: Read verified Discord prices
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
-          DISCORD_GUILD_ID: ${{ vars.DISCORD_GUILD_ID }}
-          DISCORD_CHANNEL_ID: ${{ vars.DISCORD_CHANNEL_ID }}
-          NOVA_SOURCE_GUILD_ID: ${{ vars.NOVA_SOURCE_GUILD_ID }}
-          NOVA_SOURCE_CHANNEL_ID: ${{ vars.NOVA_SOURCE_CHANNEL_ID }}
-          NOVA_WEBHOOK_ID: ${{ vars.NOVA_WEBHOOK_ID }}
+          DISCORD_GUILD_ID: ${{ secrets.DISCORD_GUILD_ID || vars.DISCORD_GUILD_ID }}
+          DISCORD_CHANNEL_ID: ${{ secrets.DISCORD_CHANNEL_ID || vars.DISCORD_CHANNEL_ID }}
+          NOVA_SOURCE_GUILD_ID: ${{ secrets.NOVA_SOURCE_GUILD_ID || vars.NOVA_SOURCE_GUILD_ID }}
+          NOVA_SOURCE_CHANNEL_ID: ${{ secrets.NOVA_SOURCE_CHANNEL_ID || vars.NOVA_SOURCE_CHANNEL_ID }}
+          NOVA_WEBHOOK_ID: ${{ secrets.NOVA_WEBHOOK_ID || vars.NOVA_WEBHOOK_ID }}
           PRICES_PUBLICATION_ALLOWED: ${{ vars.PRICES_PUBLICATION_ALLOWED }}
           BOOTSTRAP: ${{ github.event_name == 'workflow_dispatch' && inputs.bootstrap }}
         run: |
