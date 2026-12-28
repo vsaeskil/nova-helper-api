@@ -19,3 +19,12 @@ jobs:
             --header "Authorization: Bot $DISCORD_BOT_TOKEN" \
             https://discord.com/api/v10/users/@me
           echo "Discord connection OK"
+      - name: Check buyer channel access
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+        run: |
+          curl --fail --silent --show-error --max-time 30 \
+            --output /dev/null \
+            --header "Authorization: Bot $DISCORD_BOT_TOKEN" \
+            "https://discord.com/api/v10/channels/1584820115340394607/messages?limit=1"
+          echo "Buyer channel access OK"
